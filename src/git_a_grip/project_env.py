@@ -27,6 +27,27 @@ RUNNER_FLAG = '--runner='
 # pre-commit exports these for the isolated env it built for *this* package.
 # Leaking them into the runner would shadow the project's own environment.
 _INHERITED_ENV_VARS = ('VIRTUAL_ENV', 'PYTHONHOME', 'PYTHONPATH')
+# git exports these to every hook (`git rev-parse --local-env-vars`). A test
+# suite that inherits them runs its tmp-repo git commands against the real
+# clone: commits on its branches, a rewritten .git/config.
+_GIT_REPO_ENV_VARS = (
+    'GIT_ALTERNATE_OBJECT_DIRECTORIES',
+    'GIT_CONFIG',
+    'GIT_CONFIG_PARAMETERS',
+    'GIT_CONFIG_COUNT',
+    'GIT_OBJECT_DIRECTORY',
+    'GIT_DIR',
+    'GIT_WORK_TREE',
+    'GIT_IMPLICIT_WORK_TREE',
+    'GIT_GRAFT_FILE',
+    'GIT_INDEX_FILE',
+    'GIT_NO_REPLACE_OBJECTS',
+    'GIT_REPLACE_REF_BASE',
+    'GIT_PREFIX',
+    'GIT_INTERNAL_SUPER_PREFIX',
+    'GIT_SHALLOW_FILE',
+    'GIT_COMMON_DIR',
+)
 
 
 def split_runner(argv: list[str], default: str) -> tuple[list[str], list[str]]:
@@ -57,8 +78,8 @@ def repo_root() -> str:
 
 
 def clean_env() -> dict[str, str]:
-    """Return the environment minus pre-commit's own venv pointers."""
+    """Return the environment minus pre-commit's venv and git's repo vars."""
     env = dict(os.environ)
-    for name in _INHERITED_ENV_VARS:
+    for name in (*_INHERITED_ENV_VARS, *_GIT_REPO_ENV_VARS):
         env.pop(name, None)
     return env
