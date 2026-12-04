@@ -80,9 +80,13 @@ jobs:
       # under the args they are meant to have is covered by
       # tests/test_embed_command.py and tests/test_regen_file.py, and by this
       # repo's own config in the step below.
+      # mypy is skipped for the same kind of reason: it names no targets and
+      # this repo, which dogfoods `ty` instead, has no `[tool.mypy] files`
+      # to give it, so mypy correctly exits 2. tests/test_mypy_hook.py
+      # covers it.
       - name: Hooks install and run as a consumer would get them
         env:
-          SKIP: embed-command,regen-file
+          SKIP: embed-command,regen-file,mypy
         run: uv run --with pre-commit pre-commit try-repo . --all-files
 
       - name: This repo's own config still passes
