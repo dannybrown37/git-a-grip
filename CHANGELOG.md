@@ -1,3 +1,9 @@
+## v0.17.0 (2026-12-04)
+
+### Feat
+
+- ty hook, dogfooded in place of mypy
+
 ## v0.16.6 (2026-12-04)
 
 ### Fix
