@@ -318,7 +318,10 @@ DOCS: dict[str, HookDoc] = {
             'builds -- your tests import your project, so they need your '
             "project's environment. Runs at pre-push, not pre-commit: add "
             '`pre-push` to `default_install_hook_types`, or it never runs. '
-            '`stages: [pre-commit]` to run it on every commit instead.'
+            '`stages: [pre-commit]` to run it on every commit instead. '
+            "git's hook vars (`GIT_DIR`, `GIT_INDEX_FILE`, ...) are dropped "
+            'first, so a test that runs git in a tmp repo cannot write to '
+            'the real clone.'
         ),
     ),
     'zizmor': HookDoc(

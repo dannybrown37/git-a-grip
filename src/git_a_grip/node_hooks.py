@@ -42,12 +42,12 @@ committed as if it had always passed.
 
 from __future__ import annotations
 
-import os
 import subprocess
 import sys
 from pathlib import Path
 
 from git_a_grip import restage
+from git_a_grip.project_env import clean_env
 
 _RUNNER_FLAG = '--runner='
 _DIR_FLAG = '--dir='
@@ -59,9 +59,6 @@ _LOCKFILES = (
     ('package-lock.json', 'npx --no-install'),
 )
 DEFAULT_RUNNER = 'npx --no-install'
-# pre-commit exports these for its own hook env; a node tool does not want
-# them, and a repo whose scripts shell out to python very much does not.
-_INHERITED_ENV_VARS = ('VIRTUAL_ENV', 'PYTHONHOME', 'PYTHONPATH')
 
 
 def repo_root() -> Path:
@@ -161,14 +158,6 @@ def relocate(
             relative = Path(arg).resolve().relative_to(workdir.resolve())
             kept_args.append(str(relative))
     return kept_args, [p for p in paths if within(p, workdir)]
-
-
-def clean_env() -> dict[str, str]:
-    """Return the environment minus pre-commit's own venv pointers."""
-    env = dict(os.environ)
-    for name in _INHERITED_ENV_VARS:
-        env.pop(name, None)
-    return env
 
 
 def run(

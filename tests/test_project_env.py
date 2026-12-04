@@ -3,12 +3,9 @@
 from __future__ import annotations
 
 import subprocess
-from typing import TYPE_CHECKING
+import pytest
 
 from git_a_grip import project_env
-
-if TYPE_CHECKING:
-    import pytest
 
 
 def test_the_default_runner_is_used_when_no_flag_is_given() -> None:
@@ -50,6 +47,31 @@ def test_precommit_venv_pointers_are_dropped(
     assert 'PYTHONHOME' not in env
     assert 'PYTHONPATH' not in env
     assert env['KEEP_ME'] == 'yes'
+
+
+def git_local_env_vars() -> list[str]:
+    return subprocess.run(
+        ['git', 'rev-parse', '--local-env-vars'],  # noqa: S607
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.split()
+
+
+@pytest.mark.parametrize('name', git_local_env_vars())
+def test_git_hook_repo_pointers_are_dropped(
+    monkeypatch: pytest.MonkeyPatch,
+    name: str,
+) -> None:
+    # git exports these to hooks. A test suite that inherits GIT_DIR runs
+    # its tmp-repo git commands against the real clone instead.
+    monkeypatch.setenv(name, '/real/clone/.git')
+    monkeypatch.setenv('GIT_AUTHOR_NAME', 'kept')
+
+    env = project_env.clean_env()
+
+    assert name not in env
+    assert env['GIT_AUTHOR_NAME'] == 'kept'
 
 
 def test_the_repo_root_is_stripped_of_its_newline(

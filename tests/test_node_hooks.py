@@ -385,3 +385,11 @@ def test_clean_env_drops_pre_commit_venv(
     monkeypatch.setenv('VIRTUAL_ENV', '/somewhere/hookenv')
 
     assert 'VIRTUAL_ENV' not in node_hooks.clean_env()
+
+
+def test_clean_env_drops_git_hook_repo_pointers(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv('GIT_DIR', '/real/clone/.git')
+
+    assert 'GIT_DIR' not in node_hooks.clean_env()
