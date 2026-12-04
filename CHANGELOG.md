@@ -1,3 +1,9 @@
+## v0.16.6 (2026-12-04)
+
+### Fix
+
+- **pytest**: drop git's hook env so tests never touch the real clone
+
 ## v0.16.5 (2026-12-01)
 
 ### Fix
