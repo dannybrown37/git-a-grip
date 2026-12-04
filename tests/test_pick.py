@@ -3,10 +3,14 @@
 from __future__ import annotations
 
 import subprocess
+from typing import TYPE_CHECKING
 
 import pytest
 
 from git_a_grip import pick
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 
 @pytest.fixture
@@ -32,12 +36,12 @@ class TestOffATty:
     def test_it_raises_naming_the_argument(
         self,
         monkeypatch: pytest.MonkeyPatch,
-        call: object,
+        call: Callable[[], object],
     ) -> None:
         monkeypatch.setattr(pick.sys.stdin, 'isatty', lambda: False)
 
         with pytest.raises(pick.NotInteractiveError, match='--term'):
-            call()  # type: ignore[operator]
+            call()
 
 
 @pytest.mark.usefixtures('tty', 'no_fzf')
@@ -98,11 +102,12 @@ class TestFzf:
     ) -> None:
         monkeypatch.delenv(pick.NO_FZF, raising=False)
         monkeypatch.setattr(pick.shutil, 'which', lambda _: '/usr/bin/fzf')
-        seen: dict[str, object] = {}
+        commands: list[list[str]] = []
+        inputs: list[object] = []
 
         def fake_run(command: list[str], **kwargs: object):  # noqa: ANN202
-            seen['command'] = command
-            seen['input'] = kwargs['input']
+            commands.append(command)
+            inputs.append(kwargs['input'])
             return subprocess.CompletedProcess(command, 0, 'two\n', '')
 
         monkeypatch.setattr(pick.subprocess, 'run', fake_run)
@@ -114,8 +119,8 @@ class TestFzf:
         )
 
         assert chosen == ['two']
-        assert seen['input'] == 'one\ntwo'
-        assert '--prompt=pick: ' in seen['command']  # type: ignore[operator]
+        assert inputs == ['one\ntwo']
+        assert '--prompt=pick: ' in commands[0]
 
     def test_the_ui_is_left_on_the_terminal(
         self,

@@ -19,7 +19,8 @@ from collections.abc import Callable
 from git_a_grip import commitizen_early, embed_command, embed_tree
 from git_a_grip import mypy_hook, node_hooks, privacy_hook, pytest_hook
 from git_a_grip import protect_branch, regen_file
-from git_a_grip import ruff_hooks, shellcheck_hook, shfmt_hook, zizmor_hook
+from git_a_grip import ruff_hooks, shellcheck_hook, shfmt_hook, ty_hook
+from git_a_grip import zizmor_hook
 
 Hook = Callable[[list[str]], int]
 
@@ -32,6 +33,7 @@ HOOKS: dict[str, Hook] = {
     'ruff-check': lambda argv: ruff_hooks.run('check', ['--fix', *argv]),
     'ruff-format': lambda argv: ruff_hooks.run('format', argv),
     'mypy': mypy_hook.main,
+    'ty': ty_hook.main,
     'biome': node_hooks.biome,
     'eslint': node_hooks.eslint,
     'tsc': node_hooks.tsc,

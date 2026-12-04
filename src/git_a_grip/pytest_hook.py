@@ -19,7 +19,8 @@ that pre-commit exports for its own hook env, which would otherwise point the
 runner at an environment holding none of the project's dependencies. It
 also drops the GIT_DIR family git exports to hooks: a test that inherits
 them runs its tmp-repo git commands against the real clone. All of this
-lives in `project_env`, which the `mypy` hook needs for the same reasons.
+lives in `project_env`, which the `mypy` and `ty` hooks need for the same
+reasons.
 """
 
 from __future__ import annotations

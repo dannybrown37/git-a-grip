@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 from typing import TYPE_CHECKING
 
 from git_a_grip import hook_docs, version
@@ -169,7 +170,7 @@ def test_a_real_terminal_gets_color(monkeypatch: pytest.MonkeyPatch) -> None:
     assert 'tsc' in paint('tsc', 'bold')
 
 
-class _Tty:
+class _Tty(io.StringIO):
     """Stand-in for a terminal: the one thing Style asks a stream."""
 
     def isatty(self) -> bool:

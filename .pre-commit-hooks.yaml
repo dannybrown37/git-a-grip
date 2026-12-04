@@ -67,6 +67,21 @@
   types: [python]
   pass_filenames: false
 
+- id: ty
+  name: ty
+  description: >-
+    Type-check the project with ty, through a runner that resolves the
+    project's own environment and installs the checker into it (`uv run
+    --with ty ty check` by default, so ty need not be declared anywhere).
+    Passes no paths of its own, so the hook checks what `ty check` checks by
+    hand.
+  entry: python -m git_a_grip.hooks ty
+  language: python
+  # As with mypy: `ty check` with no paths checks the project its config
+  # describes, never the list of files that happened to change.
+  types: [python]
+  pass_filenames: false
+
 - id: embed-tree
   name: README file tree
   description: >-

@@ -23,6 +23,7 @@ repos:
       - id: ruff-check
       - id: ruff-format
       - id: mypy
+      - id: ty
       - id: embed-tree
       - id: embed-command
         args: ['--marker=help', '--command=mytool --help']
@@ -39,8 +40,8 @@ repos:
 ```
 
 Nothing to install. Your project needs no `ruff`, `cz` or `uv` on PATH —
-pre-commit builds the env. (`pytest`, `mypy`, `biome`, `eslint`, `tsc` and
-`vitest` are the exceptions: they must run inside *your* project's
+pre-commit builds the env. (`pytest`, `mypy`, `ty`, `biome`, `eslint`, `tsc`
+and `vitest` are the exceptions: they must run inside *your* project's
 environment, so they shell out to `uv run` / your package manager.)
 
 | Hook | What it does for you |
@@ -49,7 +50,8 @@ environment, so they shell out to `uv run` / your package manager.)
 | `protect-branch` | Refuses a push straight onto the default branch — whatever `origin/HEAD` names, else `main`/`master`; `--branch=NAME` to choose. The branch protection a private repo on GitHub's free plan can't have, moved to your machine: it stops accidents, not `--no-verify`. Checks the branch pushed *to*, so `git push origin feature:main` is caught and a local commit on `main` isn't. Runs on **push**, like `pytest` — same `pre-push` install requirement. `gag remote` shows it as `pre-commit` where GitHub won't say what guards the branch. |
 | `ruff-check` | `ruff check --fix`, with fixes **re-staged** — no dirty tree to `git add` and amend. |
 | `ruff-format` | `ruff format`, likewise re-staged. |
-| `mypy` | Type-checks *the project*, in your project's env so mypy can import your dependencies instead of reporting on the imports — and installs mypy itself via `uv run --with`, so there's no dependency group to declare or keep in step. Names no files, so what it checks is what your mypy config says — not whichever files you happened to touch. `--runner=uv run ty check` swaps the engine. |
+| `mypy` | Type-checks *the project*, in your project's env so mypy can import your dependencies instead of reporting on the imports — and installs mypy itself via `uv run --with`, so there's no dependency group to declare or keep in step. Names no files, so what it checks is what your mypy config says — not whichever files you happened to touch. `--runner=uv run --with pyright pyright` swaps the engine. |
+| `ty` | The same, with Astral's ty: `uv run --with ty ty check` in your project's env, no dependency group to declare. Names no paths, so ty checks the project root and honours `[tool.ty.src]` — nothing to configure before it does anything. |
 | `pytest` | Your test suite, from the repo root, in your project's env. Runs on **push**, not commit — needs `pre-push` in `default_install_hook_types` (or `pre-commit install -t pre-push`), else it silently never runs. `args: ['--runner=uv run --extra api pytest', ...]` to change the runner. |
 | `embed-tree` | Keeps a file tree in your README true. Drop `<!-- tree:start -->` / `<!-- tree:end -->` in, and it regenerates and re-stages on every commit. Contents come from `git ls-files`, so it's exactly what's committed. (Was `readme-tree`; the old id still works.) |
 | `embed-command` | Keeps a command's output — `mytool --help`, `make help` — true in your README. Name the command in `args`; nothing is discovered and run on its own. |
@@ -87,7 +89,7 @@ subdirectory are skipped anyway:
 `--runner=` means different things either side of that list. For `biome`,
 `eslint` and `tsc` it names only the package manager the tool is run *through*;
 for
-`vitest`, `pytest` and `mypy` it replaces the command outright, because `npm
+`vitest`, `pytest`, `mypy` and `ty` it replaces the command outright, because `npm
 test` chooses its own test tool and appending `vitest run` to it would be
 wrong — write `--runner=npm test -- --run` in full.
 
@@ -298,6 +300,7 @@ repos:
   shellcheck           Lint shell scripts with shellcheck.
   shfmt                Format shell scripts with shfmt, re-staging what it rewrote.
   tsc                  Type-check the project with the project's own tsc.
+  ty                   Type-check the project with ty, in its own environment.
   vitest               Run the project's vitest suite once, never in watch mode.
   zizmor               Audit GitHub Actions workflows for the mistakes that leak.
 
@@ -370,6 +373,7 @@ git-a-grip/
 |       |-- shellcheck_hook.py
 |       |-- shfmt_hook.py
 |       |-- sync.py
+|       |-- ty_hook.py
 |       |-- version.py
 |       `-- zizmor_hook.py
 |-- tests/
@@ -399,6 +403,7 @@ git-a-grip/
 |   |-- test_shellcheck_hook.py
 |   |-- test_shfmt_hook.py
 |   |-- test_sync.py
+|   |-- test_ty_hook.py
 |   |-- test_version.py
 |   `-- test_zizmor_hook.py
 |-- .gitignore

@@ -136,8 +136,30 @@ DOCS: dict[str, HookDoc] = {
             'what makes the hook and the terminal agree, and is the one '
             'line of config this hook does want from you. Naming them in '
             '`args` instead works and lets the two diverge. Point '
-            '`--runner=` at `uv run --with pyright pyright` or `uv run ty '
-            'check` to swap the engine.'
+            '`--runner=` at `uv run --with pyright pyright` to swap the '
+            'engine; for ty, use the `ty` hook.'
+        ),
+    ),
+    'ty': HookDoc(
+        name='ty',
+        summary='Type-check the project with ty, in its own environment.',
+        description=(
+            'Type-check the project with ty, through a runner that '
+            "resolves the project's own environment and installs the "
+            'checker into it (`uv run --with ty ty check` by default, so ty '
+            'need not be declared anywhere). Passes no paths of its own, so '
+            'the hook checks what `ty check` checks by hand.'
+        ),
+        config=['- id: ty'],
+        notes=(
+            "The `mypy` hook's reasoning, with ty as the engine: it runs in "
+            'your project so ty can resolve your dependencies, and adds ty '
+            'with `uv run --with` (unpinned; a project that pins its own ty '
+            'wins). It names no paths, and `ty check` with none checks the '
+            'project root, honouring `[tool.ty.src]` -- so unlike mypy there '
+            'is no config to add before it does anything. `--runner=uv run '
+            '--group typing ty check` to use a declared group; extra `args` '
+            '(`--error-on-warning`, paths) are passed to `ty check`.'
         ),
     ),
     'block-private-terms': HookDoc(

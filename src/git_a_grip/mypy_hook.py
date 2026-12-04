@@ -42,8 +42,8 @@ does declare mypy is unaffected; uv resolves the two requirements together
 and a pin in the project wins.
 
 Nothing here is mypy-specific beyond the name and the default runner: point
-`--runner=` at `uv run --with pyright pyright` or `uv run ty check` and the
-same reasoning holds.
+`--runner=` at `uv run --with pyright pyright` and the same reasoning holds.
+For ty, use the `ty` hook, which needs no target config at all.
 """
 
 from __future__ import annotations

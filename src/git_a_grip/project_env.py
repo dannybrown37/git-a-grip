@@ -3,10 +3,10 @@
 Most hooks here run inside the isolated env pre-commit builds for this
 package, which is the right place for a tool that only reads source. It is
 the wrong place for a tool that has to resolve the project's own imports:
-pytest imports the code under test, and mypy type-checks against the same
-dependencies. Neither exists in this package's env, and pre-commit's answer
-for that -- `additional_dependencies` -- is a second copy of the project's
-requirements, maintained by hand, drifting from the first.
+pytest imports the code under test, and mypy and ty type-check against the
+same dependencies. Neither exists in this package's env, and pre-commit's
+answer for that -- `additional_dependencies` -- is a second copy of the
+project's requirements, maintained by hand, drifting from the first.
 
 So those hooks shell out through a runner that resolves the project's
 environment (`uv run ...` by default), from the repo root rather than

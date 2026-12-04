@@ -52,18 +52,20 @@ def test_the_default_runner_installs_the_checker_itself(
 
     mypy_hook.main([])
 
-    assert '--with' in calls[0]['cmd']
+    cmd = calls[0]['cmd']
+    assert isinstance(cmd, list)
+    assert '--with' in cmd
 
 
 def test_runner_flag_replaces_the_command_outright(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     # Not a prefix: naming an environment and naming the checker that runs
-    # in it is one decision, which is what lets pyright or ty stand in.
+    # in it is one decision, which is what lets pyright stand in.
     calls = _calls(monkeypatch, 0)
 
-    assert mypy_hook.main(['--runner=uv run ty check']) == 0
-    assert calls[0]['cmd'] == ['uv', 'run', 'ty', 'check']
+    assert mypy_hook.main(['--runner=uv run --with pyright pyright']) == 0
+    assert calls[0]['cmd'] == ['uv', 'run', '--with', 'pyright', 'pyright']
 
 
 def test_args_reach_the_tool(monkeypatch: pytest.MonkeyPatch) -> None:
