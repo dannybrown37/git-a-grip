@@ -56,7 +56,14 @@ Changelog = "https://github.com/dannybrown37/git-a-grip/blob/main/CHANGELOG.md"
 # package. Declaring it here means the dogfooded hook's `--with ty` resolves
 # to the version in uv.lock, so a new ty release cannot start failing commits
 # until the lock is refreshed on purpose.
-dev = ["pytest>=8.0", "ruff>=0.6", "ty>=1.1"]
+dev = ["pytest>=8.0", "pytest-cov==7.1.0", "ruff>=0.6", "ty>=1.1"]
+
+[tool.coverage.run]
+source = ["src/git_a_grip"]
+
+[tool.coverage.report]
+# CI floor: `pytest --cov` fails below this. Raise it as coverage grows.
+fail_under = 92
 
 [build-system]
 requires = ["hatchling"]
