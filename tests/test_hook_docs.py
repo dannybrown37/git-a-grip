@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import io
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, override
 
 from git_a_grip import hook_docs, version
 
@@ -173,5 +173,6 @@ def test_a_real_terminal_gets_color(monkeypatch: pytest.MonkeyPatch) -> None:
 class _Tty(io.StringIO):
     """Stand-in for a terminal: the one thing Style asks a stream."""
 
+    @override
     def isatty(self) -> bool:
         return True

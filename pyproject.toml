@@ -79,3 +79,6 @@ version_provider = "pep621"
 # stale in exactly the copy people paste. `version_files` rewrites it inside
 # the bump commit instead. tests/test_packaging.py asserts it stayed true.
 version_files = ["README.md:rev: v"]
+
+[tool.ty.rules]
+all = "error"

@@ -146,7 +146,7 @@ def test_commands_can_import_what_they_need() -> None:
 
 
 def test_hooks_that_bundle_a_tool_declare_it_themselves() -> None:
-    bundling = [hook for hook in HOOKS if _bundled_tool(hook['id'])]
+    bundling = [hook for hook in HOOKS if bool(_bundled_tool(hook['id']))]
 
     assert {hook['id'] for hook in bundling} == {
         'ruff-check',
@@ -166,7 +166,7 @@ def test_hooks_extra_matches_the_hook_pins() -> None:
 
 
 def test_every_other_hook_needs_no_extra_dependencies() -> None:
-    others = [hook for hook in HOOKS if not _bundled_tool(hook['id'])]
+    others = [hook for hook in HOOKS if not bool(_bundled_tool(hook['id']))]
 
     assert others
     for hook in others:

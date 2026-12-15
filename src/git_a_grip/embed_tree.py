@@ -50,9 +50,12 @@ def _prune(paths: list[str], depth: int) -> list[str]:
     return [p for p in paths if p.count('/') < depth]
 
 
+type Tree = dict[str, Tree]
+
+
 def build_tree(paths: list[str], root: str, depth: int = DEFAULT_DEPTH) -> str:
     """Render `paths` as an indented tree rooted at `root`."""
-    tree: dict[str, dict] = {}
+    tree: Tree = {}
     for path in _prune(paths, depth):
         node = tree
         for part in path.split('/'):
@@ -62,7 +65,7 @@ def build_tree(paths: list[str], root: str, depth: int = DEFAULT_DEPTH) -> str:
     return '\n'.join(lines)
 
 
-def _render(node: dict[str, dict], prefix: str, lines: list[str]) -> None:
+def _render(node: Tree, prefix: str, lines: list[str]) -> None:
     # Directories first, then files, each alphabetically -- the order a
     # reader scans for, and the one `tree` itself uses with --dirsfirst.
     entries = sorted(node.items(), key=lambda kv: (not kv[1], kv[0].lower()))

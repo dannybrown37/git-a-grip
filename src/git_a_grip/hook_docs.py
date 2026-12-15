@@ -455,7 +455,7 @@ def style_for(stream: TextIO) -> Style:
     """Decide whether output to this stream should carry color."""
     return Style(
         enabled=bool(
-            not os.environ.get('NO_COLOR')
+            not os.environ.get('NO_COLOR', '')
             and os.environ.get('TERM') != 'dumb'
             and getattr(stream, 'isatty', bool)(),
         ),
