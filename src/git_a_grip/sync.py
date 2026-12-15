@@ -111,7 +111,7 @@ def rewrite(text: str, source: str, new_rev: str) -> tuple[str, str]:
         in_block = False  # one rev per block; the rest of it is hooks
         if current == new_rev:
             continue
-        old = current
+        old = str(current)
         suffix = f'  {comment}' if comment else ''
         lines[index] = f'{indent}rev: {new_rev}{suffix}\n'
     return (''.join(lines), old) if old else (text, '')
@@ -169,7 +169,7 @@ def latest_tag(source: str) -> str:
 
 def targets_installed(args: list[str]) -> bool:
     """Whether the rev came from the install rather than from a flag."""
-    return not _flag_value(args, '--to') and '--latest' not in args
+    return not bool(_flag_value(args, '--to')) and '--latest' not in args
 
 
 def staleness_note(source: str, rev: str) -> str:
@@ -234,7 +234,7 @@ def _consumed(args: list[str], flags: tuple[str, ...]) -> set[int]:
 def resolve_target(args: list[str], source: str) -> tuple[str, str]:
     """Return the rev to pin to and an error message if it cannot be found."""
     explicit = _flag_value(args, '--to')
-    if explicit:
+    if explicit is not None and explicit:
         return version.as_rev(explicit), ''
     if '--latest' in args:
         tag = latest_tag(source)

@@ -55,7 +55,8 @@ def find_git_commit_argv() -> list[str] | None:
             return None
         argv = _cmdline(pid)
         if (
-            argv
+            argv is not None
+            and argv
             and Path(argv[0]).name in {'git', 'git.exe'}
             and 'commit' in argv
         ):

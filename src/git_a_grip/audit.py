@@ -140,7 +140,8 @@ def _origin_config(path: Path) -> tuple[str, str] | None:
     # origin/master because the real default branch dropped its config
     # would report a pin that is no longer anywhere that matters.
     for ref in _ORIGIN_REFS:
-        if _git(path, 'rev-parse', '--verify', '--quiet', f'{ref}^{{commit}}'):
+        commit = f'{ref}^{{commit}}'
+        if bool(_git(path, 'rev-parse', '--verify', '--quiet', commit)):
             shown = _git(path, 'show', f'{ref}:{CONFIG_NAME}')
             return (ref, shown) if shown is not None else None
     return None

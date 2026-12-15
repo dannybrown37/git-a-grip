@@ -123,12 +123,12 @@ def parse_github_slug(url: str) -> tuple[str, str] | None:
     match = _SLUG.search(url.strip())
     if not match or match['repo'] in {'.', '..'}:
         return None
-    return match['owner'], match['repo']
+    return str(match['owner']), str(match['repo'])
 
 
 def skip_path() -> Path:
     """The per-person list of repo names `gag remote` never checks."""
-    config = os.environ.get('XDG_CONFIG_HOME')
+    config = os.environ.get('XDG_CONFIG_HOME', '')
     root = Path(config) if config else Path.home() / '.config'
     return root / 'git-a-grip' / 'remote-skip'
 
@@ -191,7 +191,7 @@ def ci_status(runs: list[dict[str, Any]]) -> tuple[str, str]:
         run['conclusion'] if run['status'] == 'completed' else 'running'
         for run in latest.values()
     }
-    newest = max(run['updated_at'] for run in latest.values())
+    newest = str(max(run['updated_at'] for run in latest.values()))
     for worst in ('failure', 'timed_out', 'running', 'cancelled'):
         if worst in outcomes:
             return worst, newest
@@ -343,11 +343,11 @@ def _cell(text: str, width: int, *, colour: bool) -> str:
     # have length, and padding them would skew every column after.
     padded = f'{text:<{width}}'
     tint = _COLOURS.get(text) if colour else None
-    return f'{tint}{padded}{_RESET}' if tint else padded
+    return f'{tint}{padded}{_RESET}' if tint is not None and tint else padded
 
 
 def _count(value: int | None) -> str:
-    return str(value) if value else ''
+    return str(value) if value is not None and value else ''
 
 
 def _age(stamp: str, now: datetime) -> str:

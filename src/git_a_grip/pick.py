@@ -27,7 +27,7 @@ class NotInteractiveError(Exception):
 
 def interactive() -> bool:
     """Report whether there is a human on the other end of this run."""
-    return sys.stdin.isatty() and sys.stderr.isatty()
+    return bool(sys.stdin.isatty()) and bool(sys.stderr.isatty())
 
 
 def _require_tty(missing: str) -> None:
@@ -106,6 +106,6 @@ def choose(
     _require_tty(missing)
     if not options:
         return []
-    if shutil.which('fzf') and not os.environ.get(NO_FZF):
+    if shutil.which('fzf') is not None and not os.environ.get(NO_FZF, ''):
         return _with_fzf(options, prompt=prompt, multi=multi)
     return _numbered(options, prompt=prompt, multi=multi)

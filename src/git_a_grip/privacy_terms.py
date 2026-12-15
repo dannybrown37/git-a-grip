@@ -70,7 +70,7 @@ def git_dir() -> Path | None:
 
 def user_path() -> Path:
     """Return the one-per-machine terms file, whether or not it exists."""
-    config = os.environ.get('XDG_CONFIG_HOME')
+    config = os.environ.get('XDG_CONFIG_HOME', '')
     root = Path(config) if config else Path.home() / '.config'
     return root / 'git-a-grip' / FILENAME
 
@@ -101,7 +101,7 @@ def resolve(explicit: Path | None = None) -> Path | None:
     """
     if explicit is not None:
         return Path(explicit)
-    from_env = os.environ.get(ENV_VAR)
+    from_env = os.environ.get(ENV_VAR, '')
     if from_env:
         return Path(from_env)
     for candidate in (user_path(), repo_path()):

@@ -7,7 +7,7 @@ import json
 import os
 import subprocess
 from datetime import UTC, datetime, timedelta
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, override
 
 import pytest
 
@@ -58,7 +58,12 @@ def test_age(stamp: str, expected: str) -> None:
     assert remote.age(stamp, NOW) == expected
 
 
-def _run(workflow: int, status: str, conclusion: str | None, at: str) -> dict:
+def _run(
+    workflow: int,
+    status: str,
+    conclusion: str | None,
+    at: str,
+) -> dict[str, Any]:
     return {
         'workflow_id': workflow,
         'name': f'wf{workflow}',
@@ -106,7 +111,10 @@ def _run(workflow: int, status: str, conclusion: str | None, at: str) -> dict:
         ),
     ],
 )
-def test_ci_status(runs: list[dict], expected: tuple[str, str]) -> None:
+def test_ci_status(
+    runs: list[dict[str, Any]],
+    expected: tuple[str, str],
+) -> None:
     assert remote.ci_status(runs) == expected
 
 
@@ -441,6 +449,7 @@ def test_hidden_repos_are_counted_in_the_report() -> None:
 
 
 class _Tty(io.StringIO):
+    @override
     def isatty(self) -> bool:
         return True
 
