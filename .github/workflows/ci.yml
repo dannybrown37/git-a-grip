@@ -46,8 +46,9 @@ jobs:
       - name: Format
         run: uv run ruff format --check --config .ruff.toml src tests
 
+      # Fails if line coverage drops below fail_under in pyproject.toml.
       - name: Test
-        run: uv run pytest -q
+        run: uv run pytest -q --cov --cov-report=term-missing:skip-covered
 
       - name: Build
         run: uv build

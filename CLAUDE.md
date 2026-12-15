@@ -80,6 +80,7 @@ form of these:
 
 ```bash
 uv run pytest -q
+uv run pytest -q --cov   # line coverage; CI fails below fail_under in pyproject.toml
 uv run ruff check --fix src tests && uv run ruff format src tests
 uv run pre-commit run --all-files
 ```
