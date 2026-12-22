@@ -235,3 +235,32 @@ def test_the_command_is_not_run_through_a_shell(
     )
 
     assert not (tmp_path / 'pwned').exists()
+
+
+def test_a_blank_command_is_an_error(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    added = _sandbox(tmp_path, monkeypatch)
+
+    assert regen_file.main(['--command=  ', '--file=README.md']) == 1
+
+    assert 'empty --command' in capsys.readouterr().err
+    assert added == []
+
+
+def test_a_failed_restage_fails_the_hook(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    _sandbox(tmp_path, monkeypatch)
+    monkeypatch.setattr(regen_file.restage, 'add', lambda _paths: 128)
+
+    code = regen_file.main(
+        [f'--command={_writes("README.md", "fresh")}', '--file=README.md'],
+    )
+
+    assert code == 1
+    assert 'failed to re-stage' in capsys.readouterr().err

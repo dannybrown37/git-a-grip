@@ -259,3 +259,45 @@ def test_audit_without_git_on_path_reads_the_working_tree(
     found = audit.audit_repo(stale_clone, from_origin=True)
 
     assert (found.uses[0].rev, found.config_from) == ('v0.3.1', 'working tree')
+
+
+def test_malformed_entries_do_not_hide_the_good_ones(tmp_path: Path) -> None:
+    # Every one of these is valid YAML a half-finished edit leaves behind.
+    config = (
+        'repos:\n'
+        '  - just a string\n'
+        '  - repo: https://example.com/no-hooks\n'
+        '    hooks:\n'
+        '  - repo: https://example.com/me/hooks\n'
+        '    rev: v1.0.0\n'
+        '    hooks:\n'
+        '      - bare-id\n'
+        '      - id: good\n'
+    )
+    repo = _make_repo(tmp_path, 'alpha', config)
+
+    found = audit.audit_repo(repo)
+
+    assert found.error == ''
+    assert [(u.repo, u.rev, u.hook_id) for u in found.uses] == [
+        ('https://example.com/me/hooks', 'v1.0.0', 'good'),
+    ]
+
+
+def test_an_undecodable_config_is_reported_not_raised(tmp_path: Path) -> None:
+    repo = _make_repo(tmp_path, 'alpha', None)
+    (repo / audit.CONFIG_NAME).write_bytes(b'\xff\xfe')
+
+    found = audit.audit_repo(repo)
+
+    assert "can't decode" in found.error
+    assert found.uses == []
+
+
+def test_find_repos_never_looks_inside_dependency_trees(
+    tmp_path: Path,
+) -> None:
+    kept = _make_repo(tmp_path, 'alpha', None)
+    _make_repo(tmp_path / 'node_modules', 'vendored', None)
+
+    assert audit.find_repos([tmp_path]) == [kept.resolve()]

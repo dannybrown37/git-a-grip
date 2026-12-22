@@ -91,3 +91,26 @@ def test_an_unparseable_pyproject_is_not_fatal(tmp_path: Path) -> None:
     tmp_path.joinpath('pyproject.toml').write_text('[project\n')
 
     assert version.version_from_source(tmp_path) is None
+
+
+def test_a_wheel_install_falls_back_to_its_metadata(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(version, '_SOURCE_ROOT', tmp_path)
+    monkeypatch.setattr(version.metadata, 'version', lambda _name: '1.2.3')
+
+    assert version.installed_version() == '1.2.3'
+
+
+def test_no_metadata_either_is_unknown_not_a_crash(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def not_installed(name: str) -> str:
+        raise version.metadata.PackageNotFoundError(name)
+
+    monkeypatch.setattr(version, '_SOURCE_ROOT', tmp_path)
+    monkeypatch.setattr(version.metadata, 'version', not_installed)
+
+    assert version.installed_version() == version.UNKNOWN

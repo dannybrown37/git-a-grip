@@ -635,3 +635,90 @@ def test_inspect_records_the_local_guard(tmp_path: Path) -> None:
     row = remote.inspect(repo, _fake_gh(_responses()))
 
     assert row.local_guard == 'pre-commit'
+
+
+@pytest.mark.parametrize(
+    ('returncode', 'stdout', 'stderr', 'expected'),
+    [
+        (0, '{"a": 1}', '', (200, {'a': 1})),
+        (0, '', '', (200, {})),
+        (0, 'not json', '', (200, {})),
+        (
+            1,
+            '{"message": "Not Found"}',
+            'gh: Not Found (HTTP 404)',
+            (404, {'message': 'Not Found'}),
+        ),
+        # Offline: gh fails with no HTTP status to report.
+        (1, '', 'error connecting to api.github.com', (0, {})),
+    ],
+)
+def test_gh_api_reads_the_status_gh_only_prints(
+    monkeypatch: pytest.MonkeyPatch,
+    returncode: int,
+    stdout: str,
+    stderr: str,
+    expected: tuple[int, Any],
+) -> None:
+    def fake_run(
+        command: list[str],
+        **_kwargs: object,
+    ) -> subprocess.CompletedProcess[str]:
+        assert command == ['gh', 'api', 'repos/me/proj']
+        return subprocess.CompletedProcess(
+            command,
+            returncode,
+            stdout,
+            stderr,
+        )
+
+    monkeypatch.setattr(remote.subprocess, 'run', fake_run)
+
+    assert remote.gh_api('repos/me/proj') == expected
+
+
+def test_an_outcome_nobody_ranked_is_shown_rather_than_called_green() -> None:
+    runs = [
+        _run(1, 'completed', 'action_required', '2026-09-27T10:00:00Z'),
+        _run(2, 'completed', 'success', '2026-09-26T10:00:00Z'),
+    ]
+
+    assert remote.ci_status(runs) == (
+        'action_required, success',
+        '2026-09-27T10:00:00Z',
+    )
+
+
+@pytest.mark.parametrize(
+    ('origin', 'note'),
+    [
+        (None, 'no origin remote'),
+        ('https://gitlab.com/me/proj.git', 'no GitHub remote'),
+    ],
+)
+def test_inspect_says_why_a_repo_has_no_status(
+    tmp_path: Path,
+    git: Callable[..., None],
+    origin: str | None,
+    note: str,
+) -> None:
+    git('init', tmp_path)
+    if origin is not None:
+        git('-C', tmp_path, 'remote', 'add', 'origin', origin)
+
+    row = remote.inspect(tmp_path, _fake_gh({}))
+
+    assert row.note == note
+    assert row.status is None
+
+
+def test_an_unreachable_repo_shows_its_error_in_the_table() -> None:
+    row = remote.RepoRemote(
+        name='alpha',
+        slug='me/alpha',
+        status=remote.RemoteStatus(error='Not Found'),
+    )
+
+    line = _row_line(remote.render([row], NOW), 'alpha')
+
+    assert 'me/alpha: Not Found' in line

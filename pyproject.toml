@@ -60,10 +60,11 @@ dev = ["pytest>=8.0", "pytest-cov==7.1.0", "ruff>=0.6", "ty>=1.1"]
 
 [tool.coverage.run]
 source = ["src/git_a_grip"]
+branch = true
 
 [tool.coverage.report]
 # CI floor: `pytest --cov` fails below this. Raise it as coverage grows.
-fail_under = 92
+fail_under = 98
 
 [build-system]
 requires = ["hatchling"]

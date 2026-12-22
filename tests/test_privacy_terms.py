@@ -10,6 +10,7 @@ import pytest
 from git_a_grip import privacy_terms
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from pathlib import Path
 
 OWNER_ONLY_FILE = 0o600
@@ -281,3 +282,73 @@ class TestMatches:
         # name in it.
         assert privacy_terms.matches('abc', ['a.c'], word=True) == []
         assert privacy_terms.matches('a.c', ['a.c'], word=True) == ['a.c']
+
+
+class TestRepoFile:
+    """These use real git, so not the `home` fixture's stubbed git_dir."""
+
+    def test_it_lives_in_the_git_dir_where_no_commit_can_reach(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        git: Callable[..., None],
+    ) -> None:
+        git('init', tmp_path)
+        (tmp_path / 'sub').mkdir()
+        monkeypatch.chdir(tmp_path / 'sub')
+
+        path = privacy_terms.default_path(repo=True)
+
+        assert path == tmp_path / '.git' / privacy_terms.FILENAME
+
+    def test_asking_for_it_outside_a_repo_is_refused(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        monkeypatch.chdir(tmp_path)
+
+        with pytest.raises(
+            privacy_terms.PrivacyTermsError,
+            match='not inside a git repository',
+        ):
+            privacy_terms.default_path(repo=True)
+
+
+class TestIoFailure:
+    def test_an_undecodable_file_is_refused_not_read_as_empty(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        # Reading as empty would switch the check off without a word.
+        path = tmp_path / 'terms'
+        path.write_bytes(b'acme\n\xff\xfe\n')
+        path.chmod(OWNER_ONLY_FILE)
+
+        with pytest.raises(
+            privacy_terms.PrivacyTermsError,
+            match='cannot read',
+        ):
+            privacy_terms.read(path)
+
+    def test_a_failed_write_keeps_the_old_terms_and_leaves_no_temp(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        path = tmp_path / 'terms'
+        privacy_terms.write(path, ['acme'])
+
+        def disk_full(*_args: object) -> None:
+            raise OSError(28, 'No space left on device')
+
+        monkeypatch.setattr(privacy_terms.Path, 'replace', disk_full)
+
+        with pytest.raises(
+            privacy_terms.PrivacyTermsError,
+            match='cannot write',
+        ):
+            privacy_terms.write(path, ['widgets'])
+
+        assert privacy_terms.read(path) == ['acme']
+        assert list(tmp_path.iterdir()) == [path]

@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import subprocess
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from git_a_grip import restage
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     import pytest
 
 
@@ -61,3 +64,36 @@ def test_add_is_a_no_op_without_paths(monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setattr(restage.subprocess, 'run', explode)
     assert restage.add([]) == 0
+
+
+def test_add_stages_the_named_files_and_no_others(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    git: Callable[..., None],
+) -> None:
+    git('init', tmp_path)
+    monkeypatch.chdir(tmp_path)
+    # A leading dash is a file here, not a flag to `git add`.
+    for name in ('-A', 'fixed.py', 'held-back.py'):
+        Path(name).touch()
+
+    assert restage.add(['-A', 'fixed.py']) == 0
+
+    staged = subprocess.run(
+        ['git', 'diff', '--cached', '--name-only'],  # noqa: S607
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.splitlines()
+    assert staged == ['-A', 'fixed.py']
+
+
+def test_add_reports_that_git_refused(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    git: Callable[..., None],
+) -> None:
+    git('init', tmp_path)
+    monkeypatch.chdir(tmp_path)
+
+    assert restage.add(['never-written.py']) != 0

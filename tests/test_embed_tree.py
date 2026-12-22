@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 from git_a_grip import doc_block, embed_tree
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from pathlib import Path
 
     import pytest
@@ -75,3 +76,18 @@ def test_main_fills_the_block_and_then_leaves_it_alone(
     before = readme.read_text()
     assert embed_tree.main([]) == 0
     assert readme.read_text() == before
+
+
+def test_only_what_git_tracks_is_listed_with_names_unescaped(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    git: Callable[..., None],
+) -> None:
+    # Without -z git would report the accented name as "caf\\303\\251.md".
+    git('init', tmp_path)
+    for name in ('café.md', 'a b.txt', 'untracked.log'):
+        (tmp_path / name).touch()
+    git('-C', tmp_path, 'add', 'café.md', 'a b.txt')
+    monkeypatch.chdir(tmp_path)
+
+    assert embed_tree.tracked_files() == ['a b.txt', 'café.md']
