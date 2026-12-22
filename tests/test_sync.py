@@ -4,12 +4,13 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+import pytest
+
 from git_a_grip import audit, sync, version
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from pathlib import Path
-
-    import pytest
 
 BAD_ARGS_CODE = 2
 
@@ -228,3 +229,104 @@ def test_main_warns_but_still_reports_when_behind(
 def test_help_exits_zero(capsys: pytest.CaptureFixture[str]) -> None:
     assert sync.main(['--help']) == 0
     assert 'gag sync' in capsys.readouterr().out
+
+
+def test_plan_skips_a_config_it_cannot_decode(tmp_path: Path) -> None:
+    root = tmp_path / 'projects'
+    _make_repo(root, 'alpha', CONFIG)
+    broken = _make_repo(root, 'broken', None)
+    (broken / audit.CONFIG_NAME).write_bytes(b'\xff\xfe' + CONFIG.encode())
+
+    changes = sync.plan([root], version.REPO_URL, 'v0.4.0')
+
+    assert [c.name for c in changes] == ['alpha']
+
+
+def test_apply_leaves_a_config_that_moved_since_the_plan(
+    tmp_path: Path,
+) -> None:
+    root = tmp_path / 'projects'
+    config = _make_repo(root, 'alpha', CONFIG) / audit.CONFIG_NAME
+    changes = sync.plan([root], version.REPO_URL, 'v0.4.0')
+    already_synced = CONFIG.replace('v0.1.0', 'v0.4.0')
+    config.write_text(already_synced)
+
+    assert sync.apply(changes) == []
+    assert config.read_text() == already_synced
+
+
+@pytest.fixture
+def source(tmp_path: Path, git: Callable[..., None]) -> Path:
+    """A hook source with one commit and no tags yet."""
+    repo = tmp_path / 'source'
+    git('init', repo)
+    git('-C', repo, 'commit', '--allow-empty', '-m', 'init')
+    return repo
+
+
+def test_latest_tag_orders_by_version_not_by_name(
+    source: Path,
+    git: Callable[..., None],
+) -> None:
+    # v0.9.0 sorts last as a string; the others are not releases.
+    for tag in ('v0.9.0', 'v0.10.0', 'v0.2.0', 'v9.0.0-rc1', 'nightly'):
+        git('-C', source, 'tag', tag)
+
+    assert sync.latest_tag(str(source)) == 'v0.10.0'
+
+
+def test_latest_tag_is_empty_when_the_source_cannot_say(
+    source: Path,
+    tmp_path: Path,
+) -> None:
+    assert sync.latest_tag(str(source)) == ''
+    assert sync.latest_tag(str(tmp_path / 'nowhere')) == ''
+
+
+def test_main_latest_pins_the_newest_tag(
+    source: Path,
+    tmp_path: Path,
+    git: Callable[..., None],
+) -> None:
+    git('-C', source, 'tag', '0.5.0')
+    root = tmp_path / 'projects'
+    text = CONFIG.replace(version.REPO_URL, str(source))
+    config = _make_repo(root, 'alpha', text) / audit.CONFIG_NAME
+
+    code = sync.main(
+        [str(root), f'--repo={source}', '--latest', '--write'],
+    )
+
+    assert code == 0
+    assert 'rev: v0.5.0  # pinned deliberately' in config.read_text()
+
+
+def test_main_latest_without_tags_changes_nothing(
+    source: Path,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    root = tmp_path / 'projects'
+    text = CONFIG.replace(version.REPO_URL, str(source))
+    config = _make_repo(root, 'alpha', text) / audit.CONFIG_NAME
+
+    code = sync.main(
+        [str(root), '--repo', str(source), '--latest', '--write'],
+    )
+
+    assert code == BAD_ARGS_CODE
+    assert 'no version tags' in capsys.readouterr().err
+    assert config.read_text() == text
+
+
+def test_main_refuses_to_pin_a_version_it_does_not_have(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    config = _make_repo(tmp_path, 'alpha', CONFIG) / audit.CONFIG_NAME
+    monkeypatch.setattr(version, 'installed_version', lambda: version.UNKNOWN)
+
+    assert sync.main([str(tmp_path), '--write']) == BAD_ARGS_CODE
+    assert '--to REV or --latest' in capsys.readouterr().err
+    assert config.read_text() == CONFIG

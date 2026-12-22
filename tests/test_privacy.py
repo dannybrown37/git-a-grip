@@ -9,6 +9,7 @@ import pytest
 from git_a_grip import pick, privacy, privacy_terms
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from pathlib import Path
 
 BAD_ARGS_CODE = 2
@@ -377,6 +378,35 @@ class TestRemove:
         assert privacy_terms.read(terms) == ['dannybrown', 'widgets inc']
 
 
+class TestNothingToDo:
+    @pytest.mark.usefixtures('home', 'tty')
+    def test_adding_no_terms_creates_no_file(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        monkeypatch.setattr('builtins.input', lambda: '')
+
+        assert privacy.main(['add']) == 0
+        assert not privacy_terms.user_path().exists()
+
+    @pytest.mark.usefixtures('tty')
+    def test_removing_from_an_empty_file_says_so_without_prompting(
+        self,
+        terms: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        def explode() -> str:
+            msg = 'there is nothing to choose from'
+            raise AssertionError(msg)
+
+        privacy_terms.write(terms, [])
+        monkeypatch.setattr('builtins.input', explode)
+
+        assert privacy.main(['remove']) == 0
+        assert 'no terms in' in capsys.readouterr().err
+
+
 class TestCheck:
     @pytest.mark.usefixtures('terms')
     def test_a_clean_file_passes(self, tmp_path: Path) -> None:
@@ -477,6 +507,44 @@ class TestCheck:
         tmp_path: Path,
     ) -> None:
         assert privacy.main(['check', str(tmp_path / 'nope')]) == BAD_ARGS_CODE
+
+
+class TestCheckPicker:
+    """What is offered comes from real git, not from a stubbed listing."""
+
+    @pytest.mark.usefixtures('terms', 'tty')
+    def test_only_tracked_files_are_offered(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+        git: Callable[..., None],
+    ) -> None:
+        repo = tmp_path / 'repo'
+        git('init', repo)
+        (repo / 'tracked.txt').write_text('hello dannybrown\n')
+        (repo / 'a-scratch.txt').write_text('clean\n')
+        git('-C', repo, 'add', 'tracked.txt')
+        monkeypatch.chdir(repo)
+        monkeypatch.setattr('builtins.input', lambda: '1')
+
+        assert privacy.main(['check']) == 1
+
+        err = capsys.readouterr().err
+        assert '1) tracked.txt' in err
+        assert 'a-scratch.txt' not in err
+
+    @pytest.mark.usefixtures('terms', 'tty')
+    def test_outside_a_repo_the_file_is_asked_for(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        (tmp_path / 'note.txt').write_text('hello dannybrown\n')
+        monkeypatch.chdir(tmp_path)
+        monkeypatch.setattr('builtins.input', lambda: 'note.txt')
+
+        assert privacy.main(['check']) == 1
 
 
 class _Stdin:

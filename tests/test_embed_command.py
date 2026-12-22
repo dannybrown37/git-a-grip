@@ -173,3 +173,17 @@ def test_lang_sets_the_code_fence_language(
 
     assert code == 0
     assert '```text\n1\n```' in readme.read_text()
+
+
+def test_a_blank_command_is_an_error_and_leaves_the_block(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    readme = _sandbox(tmp_path, monkeypatch)
+    before = readme.read_text()
+
+    assert embed_command.main(['--command=  ']) == 1
+
+    assert 'empty --command' in capsys.readouterr().err
+    assert readme.read_text() == before

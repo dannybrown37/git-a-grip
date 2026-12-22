@@ -109,6 +109,31 @@ def test_embed_restages_only_when_the_file_changed(
     assert len(staged) == 1
 
 
+def test_embed_without_markers_shows_the_ones_to_add(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    target = tmp_path / 'README.md'
+    target.write_text('# Title\n')
+
+    assert doc_block.embed('t', tmp_path, target, 'x', 'body') == 1
+
+    err = capsys.readouterr().err
+    assert '<!-- x:start -->\n  <!-- x:end -->' in err
+    assert target.read_text() == '# Title\n'
+
+
+def test_embed_fails_when_the_rewrite_cannot_be_staged(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(doc_block.restage, 'add', lambda _paths: 128)
+    target = tmp_path / 'README.md'
+    target.write_text('<!-- x:start -->\n<!-- x:end -->\n')
+
+    assert doc_block.embed('t', tmp_path, target, 'x', 'body') == 1
+
+
 def test_embed_reports_a_missing_file(tmp_path: Path) -> None:
     missing = tmp_path / 'NOPE.md'
 

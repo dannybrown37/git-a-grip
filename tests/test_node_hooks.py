@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
+import sys
 from typing import TYPE_CHECKING
+
+import pytest
 
 from git_a_grip import node_hooks
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from pathlib import Path
-
-    import pytest
 
 
 def _record(
@@ -393,3 +395,80 @@ def test_clean_env_drops_git_hook_repo_pointers(
     monkeypatch.setenv('GIT_DIR', '/real/clone/.git')
 
     assert 'GIT_DIR' not in node_hooks.clean_env()
+
+
+@pytest.mark.parametrize('checkout', [0, 1], ids=['clone', 'worktree'])
+def test_repo_root_is_the_checkout_even_from_a_subdirectory(
+    clone_with_worktree: tuple[Path, Path],
+    monkeypatch: pytest.MonkeyPatch,
+    checkout: int,
+) -> None:
+    root = clone_with_worktree[checkout]
+    (root / 'web').mkdir()
+    monkeypatch.chdir(root / 'web')
+
+    assert node_hooks.repo_root() == root
+
+
+def test_repo_root_outside_git_is_the_cwd(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.chdir(tmp_path)
+
+    assert node_hooks.repo_root() == tmp_path
+
+
+def test_run_gives_the_tool_its_directory_env_and_exit_code(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv('GIT_DIR', '/somewhere/else')
+    code = (
+        'import os, pathlib, sys;'
+        'seen = [os.environ.get("CI"), os.environ.get("GIT_DIR")];'
+        'pathlib.Path("seen").write_text(repr(seen));'
+        'sys.exit(3)'
+    )
+
+    status = node_hooks.run(
+        [sys.executable, '-c', code],
+        tmp_path,
+        'vitest',
+        {'CI': 'true'},
+    )
+
+    assert status == 3  # noqa: PLR2004
+    assert (tmp_path / 'seen').read_text() == "['true', None]"
+
+
+def test_run_explains_a_runner_that_is_not_installed(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert node_hooks.run(['no-such-runner-xyz'], tmp_path, 'eslint') == 1
+
+    err = capsys.readouterr().err
+    assert "eslint: cannot run 'no-such-runner-xyz'" in err
+    assert '--runner=' in err
+
+
+@pytest.mark.parametrize('hook', [node_hooks.biome, node_hooks.eslint])
+def test_a_failed_restage_fails_the_hook(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    hook: Callable[[list[str]], int],
+) -> None:
+    # The tool was happy, but its fix is not in the commit.
+    source = tmp_path / 'a.ts'
+    source.write_text('const a = 1\n')
+
+    def fake_run(_command: list[str], _root: Path, _tool: str) -> int:
+        source.write_text('const a = 1;\n')
+        return 0
+
+    monkeypatch.setattr(node_hooks, 'repo_root', lambda: tmp_path)
+    monkeypatch.setattr(node_hooks, 'run', fake_run)
+    monkeypatch.setattr(node_hooks.restage, 'add', lambda _paths: 128)
+
+    assert hook([str(source)]) == 1
